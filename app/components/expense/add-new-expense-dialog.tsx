@@ -1,5 +1,5 @@
 "use client";
-
+import { type Group, type GroupWithMembers } from "../../../types/group";
 import { useEffect, useState, type FormEvent } from "react";
 import { ParticipantPicker } from "./participant-picker";
 import { ExpenseCategoryPicker } from "./expense-categoary-picker";
@@ -14,11 +14,7 @@ import type {
   ExpenseCategory,
   ExpenseCategoryId,
 } from "./expense-categoary-picker";
-import type {
-  FrontendGroupStructure,
-  Groups,
-} from "../../../dbforfrontend/groups";
-import useGroup from "../../../usegroup";
+
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -47,16 +43,15 @@ import {
   SelectValue,
 } from "../ui/select";
 import { Plus } from "lucide-react";
-import useAuth from "../../../auth-functions/useauth";
-import type { Friends } from "../../../FriendsProvider";
-import { CreateExpense } from "../../../dbforfrontend/expense";
-import useExpense from "../../../useExpense";
+import useGroups from "../../../tanstack-getters/group";
+import useUser from "../../../tanstack-getters/user";
+import useCreateExpense from "../../../api-functions/create-expense";
 
 const EXPENSE_FORM_ID = "add-expense-form";
 
 export type ExpenseDraft = {
   groupId: string;
-  title: string;
+  description: string;
   amount: string;
   categoryId: ExpenseCategoryId;
   paidById: string;
@@ -74,17 +69,18 @@ type AddExpenseDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
-
-function createDraft(group: FrontendGroupStructure | undefined , id:string|undefined): ExpenseDraft {
-  
+function createDraft(
+  item: GroupWithMembers | undefined,
+  userId: string | undefined,
+): ExpenseDraft {
   return {
-    groupId: group?.group.id ?? "",
-    title: "",
+    groupId: item?.group._id ?? "",
+    description: "",
     amount: "",
     categoryId: "food",
-    paidById:id ?? "",
+    paidById: userId ?? "",
     date: new Date().toLocaleDateString("en-CA"),
-    participantIds: group?.members.map(({ id }) => id) ?? [],
+    participantIds: item?.members.map((m) => m.user._id) ?? [],
     splitMethod: "equal",
     splitInputs: {},
   };
@@ -92,7 +88,7 @@ function createDraft(group: FrontendGroupStructure | undefined , id:string|undef
 
 function validateDraft(
   draft: ExpenseDraft,
-  group: Groups | undefined,
+  group: Group | undefined,
   split: SplitResult,
 ): ExpenseErrors {
   const errors: ExpenseErrors = {};
@@ -112,25 +108,23 @@ function validateDraft(
 }
 
 export function AddExpenseDialog() {
-  const { groups, getGroup } = useGroup();
-  const { user } = useAuth();
-  useEffect(() => {
-    getGroup();
-  }, []);
-  useEffect(() => {
-    createDraft(groups[0] , user?.id);
-    if (!draft.groupId && groups.length > 0) {
-      setDraft(createDraft(groups[0], user?.id));
-    }
-  }, [groups , user?.id]);
+  const { data: groups = [] } = useGroups();
+  const { data: user } = useUser();
+  const userId = user?._id;
+  const {
+    onSubmit,
+    register,
+    formState: { errors, isSubmitting },
+    setValue,
+    getValues,
+    setError,
+  } = useCreateExpense(() => setOpen(false));
   const [draft, setDraft] = useState<ExpenseDraft>(() =>
-    createDraft(groups[0] , user?.id),
-    
+    createDraft(undefined, userId),
   );
-  const [errors, setErrors] = useState<ExpenseErrors>({});
-  const [open, setOpen] = useState<boolean>(false);
-  const selectedGroup = groups.find(({ group }) => group.id === draft.groupId)
-  const {addExpense} = useExpense()
+  const [open, setOpen] = useState(false);
+
+  const selectedGroup = groups.find((item) => item.group._id === draft.groupId);
   const members = selectedGroup?.members ?? [];
   const amount = Number(draft.amount);
   const split = buildShares({
@@ -139,34 +133,37 @@ export function AddExpenseDialog() {
     participantIds: draft.participantIds,
     inputs: draft.splitInputs,
   });
-  const groupItems = groups.map(({ group }) => ({
-    value: group.id,
-    label: group.groupName,
-  }));
-  const payerItems = members.map((member) => ({
-    value: member.id,
-    label: member.id === user?.id ? `${member.name} (You)` : member.name,
-  }));
 
+  const groupItems = groups.map(({ group }) => ({
+    value: group._id,
+    label: group.name,
+  }));
+  const payerItems = members.map((m) => ({
+    value: m.user._id,
+    label: m.user._id === userId ? `${m.user.name} (You)` : m.user.name,
+  }));
+  const pickerMembers = members.map((m) => ({
+    id: m.user._id,
+    name: m.user.name,
+    email: m.user.email,
+  }));
   function updateDraft(changes: Partial<ExpenseDraft>) {
     setDraft((current) => ({ ...current, ...changes }));
-    setErrors({});
   }
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
-      setDraft(createDraft(groups[0] , user?.id));
-      setErrors({});
+      setDraft(createDraft(groups?.[0], user?._id));
     }
     setOpen(nextOpen);
   }
 
   function selectGroup(groupId: string) {
-    const group = groups.find(({ group }) => group.id === groupId);
+    const group = groups?.find(({ group }) => group._id === groupId);
     updateDraft({
       groupId,
       paidById: user?.id,
-      participantIds: group?.members.map(({ id }) => id) ?? [],
+      participantIds: group?.members.map((m) => m.user._id) ?? [],
       splitInputs: {},
     });
   }
@@ -178,7 +175,6 @@ export function AddExpenseDialog() {
         ? current.participantIds.filter((id) => id !== memberId)
         : [...current.participantIds, memberId],
     }));
-    setErrors({});
   }
 
   function selectSplitMethod(splitMethod: SplitMethod) {
@@ -190,28 +186,55 @@ export function AddExpenseDialog() {
       ...current,
       splitInputs: { ...current.splitInputs, [memberId]: value },
     }));
-    setErrors({});
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // Keep domain-specific split validation.
     event.preventDefault();
-
-    const nextErrors = validateDraft(draft, selectedGroup?.group, split);
-    setErrors(nextErrors);
-    console.log(errors , split.ok  , "draft")
-    if (!selectedGroup || !split.ok || Object.keys(nextErrors).length > 0)
+    if (!selectedGroup) {
+      setError("root", {
+        type: "manual",
+        message: "Please select a group.",
+      });
       return;
-    addExpense(draft)
-   handleOpenChange(false);
+    }
+    if (draft.participantIds.length <= 0) {
+      setError("root", {
+        type: "participants",
+        message: "Please choose one or more to split",
+      });
+      return;
+    }
+    // if (!split.ok) {
+    //   setError("split", {
+    //     type: "split",
+    //     message: "Please check your participants and split amounts.",
+    //   });
+    //   return;
+    // }
+
+    // Map your draft's property names to the API schema.
+    setValue("description", draft.description);
+    setValue("group", draft.groupId);
+    setValue("amount", amount);
+    setValue("category", draft.categoryId);
+    setValue("paidAt", draft.date);
+    setValue("participants", draft.participantIds);
+    setValue("paidBy" , draft.paidById)
+    // React Hook Form handles Zod validation and mutation.
+    void onSubmit(event);
   }
+
   console.log(members, "this is the members list");
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger>
-        <Button onClick={() => setOpen(true)}>
-          <Plus />
-          Add Expense
-        </Button>
+        <div className=" flex justify-start px-3 mt-4 ">
+          <Button className="w-full" size={"lg"} onClick={() => setOpen(true)}>
+            <Plus />
+            Add Expense
+          </Button>
+        </div>
       </DialogTrigger>
       <DialogContent className="max-h-[90svh] gap-5 overflow-y-auto rounded-2xl p-5 sm:max-w-lg">
         <DialogHeader className="pr-8">
@@ -227,7 +250,7 @@ export function AddExpenseDialog() {
               <FieldLabel htmlFor="expense-group">Select group</FieldLabel>
               <Select
                 items={groupItems}
-                value={draft.groupId}
+                value={draft.groupId ?? ""}
                 onValueChange={(value) => {
                   if (value) selectGroup(value);
                 }}
@@ -247,23 +270,25 @@ export function AddExpenseDialog() {
                   ))}
                 </SelectContent>
               </Select>
-              {errors.group && <FieldError>{errors.group}</FieldError>}
+              {errors.group && <FieldError>{errors.group.message}</FieldError>}
             </Field>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field data-invalid={errors.title ? true : undefined}>
+              <Field data-invalid={errors.description ? true : undefined}>
                 <FieldLabel htmlFor="expense-title">Description</FieldLabel>
                 <Input
                   id="expense-title"
-                  value={draft.title}
+                  value={draft.description}
                   onChange={(event) =>
-                    updateDraft({ title: event.target.value })
+                    updateDraft({ description: event.target.value })
                   }
                   placeholder="e.g. Dinner, Airbnb, Groceries"
-                  aria-invalid={errors.title ? true : undefined}
+                  aria-invalid={errors.description ? true : undefined}
                   autoComplete="off"
                 />
-                {errors.title && <FieldError>{errors.title}</FieldError>}
+                {errors.description && (
+                  <FieldError>{errors.description.message}</FieldError>
+                )}
               </Field>
 
               <Field data-invalid={errors.amount ? true : undefined}>
@@ -281,7 +306,9 @@ export function AddExpenseDialog() {
                   placeholder="0.00"
                   aria-invalid={errors.amount ? true : undefined}
                 />
-                {errors.amount && <FieldError>{errors.amount}</FieldError>}
+                {errors.amount && (
+                  <FieldError>{errors.amount.message}</FieldError>
+                )}
               </Field>
             </div>
 
@@ -350,7 +377,7 @@ export function AddExpenseDialog() {
                 ))}
               </div>
               <ParticipantPicker
-                members={members as Friends[]}
+                members={pickerMembers}
                 selectedIds={draft.participantIds}
                 method={draft.splitMethod}
                 amount={amount}
@@ -358,10 +385,18 @@ export function AddExpenseDialog() {
                 onToggle={toggleParticipant}
                 onInputChange={updateSplitInput}
               />
-              {errors.participants && (
-                <FieldError>{errors.participants}</FieldError>
+              {errors.root && (
+                <FieldError>
+                  {errors.root.type === "participants"
+                    ? errors.root.message
+                    : ""}
+                </FieldError>
               )}
-              {errors.split && <FieldError>{errors.split}</FieldError>}
+              {errors.root && (
+                <FieldError>
+                  {errors.root.type === "split" && errors.root.message}
+                </FieldError>
+              )}
             </FieldSet>
           </FieldGroup>
         </form>

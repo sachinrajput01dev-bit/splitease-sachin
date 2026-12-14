@@ -21,8 +21,8 @@ import { Button } from "~/components/ui/button";
 import { Card  , CardContent , CardDescription , CardFooter} from "~/components/ui/card";
 import { Separator } from "~/components/ui/separator";
 import { Avatar, AvatarFallback } from "~/components/ui/avatar";
-import useAuth from "../../auth-functions/useauth";
 import { Link, NavLink } from "react-router";
+import useUser from "../../tanstack-getters/user";
 function BrandMark() {
   return (
     <a
@@ -42,7 +42,7 @@ function BrandMark() {
 }
 
 function Header() {
-  const {user} = useAuth( )
+  const {data , isPending , isError} = useUser()
   return (
     <header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-xl">
       <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between px-5 sm:px-8">
@@ -69,9 +69,9 @@ function Header() {
         }
         <div className="flex items-center gap-2">
           {
-            user ? (
+            data ? (
               <Avatar>
-                <AvatarFallback>{user.name[0]}</AvatarFallback>
+                <AvatarFallback>{data?.name[0]}</AvatarFallback>
               </Avatar> 
             ) : (
                <Link to={"/login"} >
@@ -83,7 +83,7 @@ function Header() {
                        
            ) 
          } 
-            <Link to={`${user ? "/dashboard" : "/login"}`}>
+            <Link to={`${data ? "/dashboard" : "/login"}`}>
               
               <Button  size="sm" className="rounded-full px-5 shadow-sm">
               Get started

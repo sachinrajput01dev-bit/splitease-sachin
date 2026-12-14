@@ -1,57 +1,39 @@
 "use client";
+import { useState, type KeyboardEvent } from "react";
+import axios from "axios";
+import {
+  CalendarDays, House, Layers, PartyPopper, Plane, Plus, Users, X,
+  type LucideIcon,
+} from "lucide-react";
 import { Avatar, AvatarFallback } from "../ui/avatar";
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Check, Plus, X } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+  Dialog, DialogClose, DialogContent, DialogDescription,
+  DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "~/components/ui/dialog";
 import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
+  Field, FieldDescription, FieldError, FieldGroup,
+  FieldLabel, FieldLegend, FieldSet,
 } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "~/components/ui/toggle-group";
+import { Separator } from "../ui/separator";
+import { api } from "../../../axios/ax";
+import useCreateGroup from "../../../api-functions/create-group";
 import {
-  CalendarDays,
-  House,
-  Layers,
-  PartyPopper,
-  Plane,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
-import useAuth from "../../../auth-functions/useauth";
-import useFriend from "../../../usefriend";
-import { Card, CardContent } from "../ui/card";
-import type { safeUser } from "../../../dbforfrontend/user";
-import { findUser } from "../../../dbforfrontend/friends";
-import type { Friends } from "../../../FriendsProvider";
-import useGroup from "../../../usegroup";
+ type  GroupCategoryId
+} from "~/routes/group";
+import useUser from "../../../tanstack-getters/user";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CREATE_GROUP_FORM_ID = "create-group-form";
 
-export type GroupCategoryId =
-  "trip" | "hostel" | "flatmates" | "party" | "college" | "general";
+type FoundUser = { _id: string; name: string; email: string };
 
-export type GroupCategory = {
+export const groupCategories: {
   id: GroupCategoryId;
   label: string;
   icon: LucideIcon;
-};
-export const groupCategories: GroupCategory[] = [
+}[] = [
   { id: "trip", label: "Trip & Travel", icon: Plane },
   { id: "hostel", label: "Hostel Room", icon: House },
   { id: "flatmates", label: "Flatmates", icon: Users },
@@ -59,103 +41,88 @@ export const groupCategories: GroupCategory[] = [
   { id: "college", label: "College Fest", icon: CalendarDays },
   { id: "general", label: "General / Other", icon: Layers },
 ];
+
 export function CreateGroupDialog() {
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [nameError, setNameError] = useState("");
-  const [description, setDescription] = useState("");
-  const [categoryId, setCategoryId] = useState<GroupCategoryId>("trip");
-  const [invitedIds, setInvitedIds] = useState<string[]>([]);
   const [emailDraft, setEmailDraft] = useState("");
   const [emailError, setEmailError] = useState("");
-  const { user } = useAuth();
-  const { friends, loading, getFriendList } = useFriend();
-  const { addGroup } = useGroup();
-  const [filterFriendList, setFilterFriendList] = useState<
-    Friends[] | undefined
-  >(undefined);
-
-  const visiableFriends = filterFriendList ?? friends;
-  function resetForm() {
-    setName("");
-    setNameError("");
-    setDescription("");
-    setCategoryId("trip");
-    setInvitedIds([]);
+  const [userFound, setFoundUser] = useState<FoundUser | undefined>();
+  const [groupMembers, setGroupMembers] = useState<FoundUser[]>([]);
+ const {data:user} = useUser()
+  function clearLocal() {
     setEmailDraft("");
     setEmailError("");
+    setFoundUser(undefined);
+    setGroupMembers([]);
   }
-  useEffect(() => {
-    getFriendList(); // fix latere on callling this function every time when you goes to  my groups
-  }, []);
+
+  const {
+    register, watch, setValue, getValues, reset, clearErrors,
+    onSubmit, isPending,
+    formState: { errors },
+  } = useCreateGroup(() => {
+    setOpen(false);
+    clearLocal(); // hook already resets the form on success
+  });
+
+  const category = watch("category");
+
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
-    if (!nextOpen) resetForm();
-  }
-
-  function addInvitee(invitee: Friends) {
-    const email = invitee.email.trim().toLowerCase();
-
-    if (!EMAIL_PATTERN.test(email)) {
-      setEmailError("Enter a valid email address.");
-      return;
+    if (!nextOpen) {
+      reset();
+      clearLocal();
     }
-    if (email === user?.email) {
-      setEmailError("That is your own email.");
-      return;
-    }
-
-    setInvitedIds((ids) => [...ids, invitee.id]);
-    setEmailDraft("");
-    setEmailError("");
   }
 
   async function handleEmailKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-
-    if (event.key === "Enter") {
-      event.preventDefault();
-    
-      const query = emailDraft.trim().toLowerCase();
-    
-      let result = friends.filter((f) => f.email.toLowerCase().includes(query));
-    
-      if (result.length === 0) {
-        const user = await findUser(query);
-        if (user) result = [user];
-      }
-    
-      setFilterFriendList(result);
-    }
-  }
-  function removeInvitee(email: string) {
-    setInvitedIds((emails) => emails.filter((item) => item !== email));
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    if (event.key !== "Enter") return;
     event.preventDefault();
 
-    const trimmedName = name.trim();
-    if (!trimmedName) {
-      setNameError("Give your group a name.");
-      return;
+    const query = emailDraft.trim().toLowerCase();
+    if (!EMAIL_PATTERN.test(query)) {
+      return setEmailError("Enter a valid email address.");
     }
-    const members =(filterFriendList ?? friends ).filter((f)=>invitedIds.find((id)=>id === f.id)? true : false)
-    const GroupDetail = {
-      groupName: name,
-      groupCategoary: categoryId,
-      groupDescription: description,
-      memberIds:invitedIds ,  
-      members
-    };
-    addGroup(GroupDetail);
-    handleOpenChange(false);
+    if (query === user?.email?.toLowerCase()) {
+      return setEmailError("That is your own email.");
+    }
+
+    try {
+      const { data } = await api.get<FoundUser>("/find-user", {
+        params: { email: query },
+      });
+      setFoundUser(data);
+      setEmailError("");
+    } catch (err) {
+      setFoundUser(undefined);
+      setEmailError(
+        axios.isAxiosError(err) && err.response?.status === 404
+          ? "No user with that email."
+          : "Something went wrong, try again.",
+      );
+    }
   }
-  useEffect(() => {
-    if (emailDraft.length <= 0) {
-      setFilterFriendList(undefined);
-    }
-  }, [emailDraft]);
+
+  function addMember(u: FoundUser) {
+    if (groupMembers.some((m) => m._id === u._id)) return;
+    setGroupMembers((prev) => [...prev, u]);
+    setValue("memberIds", [...getValues("memberIds"), u._id], {
+      shouldValidate: true,
+    });
+    setFoundUser(undefined);
+    setEmailDraft("");
+  }
+
+  function removeMember(id: string) {
+    setGroupMembers((prev) => prev.filter((m) => m._id !== id));
+    setValue(
+      "memberIds",
+      getValues("memberIds").filter((m) => m !== id),
+      { shouldValidate: true },
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger
@@ -173,48 +140,44 @@ export function CreateGroupDialog() {
           </DialogDescription>
         </DialogHeader>
 
-        <form id={CREATE_GROUP_FORM_ID} onSubmit={handleSubmit} noValidate>
+        <form id={CREATE_GROUP_FORM_ID} onSubmit={onSubmit} noValidate>
           <FieldGroup>
-            <Field data-invalid={nameError ? true : undefined}>
+            <Field data-invalid={errors.name ? true : undefined}>
               <FieldLabel htmlFor="group-name">Group name</FieldLabel>
               <Input
                 id="group-name"
-                value={name}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  if (nameError) setNameError("");
-                }}
+                {...register("name", { onChange: () => clearErrors("root") })}
                 placeholder="e.g. Goa Weekend Trip, Flat 402, Hackathon"
-                aria-invalid={nameError ? true : undefined}
+                aria-invalid={errors.name ? true : undefined}
                 aria-required="true"
                 autoComplete="off"
               />
-              {nameError && <FieldError>{nameError}</FieldError>}
+              {errors.name && <FieldError>{errors.name.message}</FieldError>}
             </Field>
 
-            <Field>
+            <Field data-invalid={errors.description ? true : undefined}>
               <FieldLabel htmlFor="group-description">
                 Description (optional)
               </FieldLabel>
               <Input
                 id="group-description"
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
+                {...register("description")}
                 placeholder="What is this group for?"
                 autoComplete="off"
               />
+              {errors.description && (
+                <FieldError>{errors.description.message}</FieldError>
+              )}
             </Field>
 
             <FieldSet>
               <FieldLegend variant="label">Category</FieldLegend>
               <ToggleGroup
                 aria-label="Group category"
-                value={[categoryId]}
+                value={[category]}
                 onValueChange={(values: string[]) => {
-                  const nextCategory = groupCategories.find(
-                    (category) => category.id === values.at(-1),
-                  );
-                  if (nextCategory) setCategoryId(nextCategory.id);
+                  const next = groupCategories.find((c) => c.id === values.at(-1));
+                  if (next) setValue("category", next.id, { shouldValidate: true });
                 }}
                 className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3"
               >
@@ -232,70 +195,66 @@ export function CreateGroupDialog() {
               </ToggleGroup>
             </FieldSet>
 
-            <Field>
+            <Field data-invalid={emailError ? true : undefined}>
               <FieldLabel htmlFor="invite-email">
                 Invite friends (emails)
               </FieldLabel>
-              <div className="flex gap-2">
-                <Input
-                  id="invite-email"
-                  type="email"
-                  inputMode="email"
-                  value={emailDraft}
+              <Input
+                id="invite-email"
+                type="email"
+                inputMode="email"
+                value={emailDraft}
+                onChange={(e) => {
+                  setEmailDraft(e.target.value);
+                  if (emailError) setEmailError("");
+                  if (!e.target.value) setFoundUser(undefined);
+                }}
+                onKeyDown={handleEmailKeyDown}
+                placeholder="friend@example.com (Press Enter)"
+                aria-invalid={emailError ? true : undefined}
+                className="min-w-0 flex-1"
+              />
 
-                  onChange={(event) => {
-                    setEmailDraft(event.target.value);
-                    if (emailError) setEmailError("");
-                  }}
-                  onKeyDown={handleEmailKeyDown}
-                  placeholder="friend@example.com (Press Enter)"
-                  aria-invalid={emailError ? true : undefined}
-                  className="min-w-0 flex-1"
-                />
-              </div>
-              <Card>
-                <CardContent>
+              <div className="flex flex-col gap-1">
+                {userFound && (
                   <div>
-                    {visiableFriends.map((friend) => (
-                      <FriendRow
-                        friend={friend}
-                        handleClick={addInvitee}
-                        inviteeId={invitedIds}
-                      />
-                    ))}
+                    <p className="mb-1 text-xs text-muted-foreground">
+                      User found, click to add
+                    </p>
+                    <FriendRow
+                      user={userFound}
+                      onSelect={addMember}
+                      added={groupMembers.some((m) => m._id === userFound._id)}
+                    />
                   </div>
-                </CardContent>
-              </Card>
+                )}
+                {groupMembers.length > 0 && userFound && <Separator />}
+                {groupMembers.length > 0 && (
+                  <div>
+                    <p className="mb-1 text-xs text-muted-foreground">
+                      Group members will be
+                    </p>
+                    <div className="flex flex-col gap-1">
+                      {groupMembers.map((gm) => (
+                        <FriendRow key={gm._id} user={gm} onRemove={removeMember} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {emailError ? (
                 <FieldError>{emailError}</FieldError>
+              ) : errors.memberIds ? (
+                <FieldError>{errors.memberIds.message}</FieldError>
               ) : (
                 <FieldDescription>
-                  Friends are added to the group and can split expenses with
-                  you.
+                  Friends are added to the group and can split expenses with you.
                 </FieldDescription>
               )}
-              {invitedIds.length > 0 && (
-                <ul className="flex flex-col gap-2">
-                  {invitedIds.map((email) => (
-                    <li
-                      key={email}
-                      className="flex items-center justify-between gap-2 rounded-xl border border-border/70 py-1.5 pr-1.5 pl-3 text-sm"
-                    >
-                      <span className="min-w-0 truncate">{email}</span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={`Remove ${email}`}
-                        onClick={() => removeInvitee(email)}
-                      >
-                        <X />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
             </Field>
+
+            {errors.root && <FieldError>{errors.root.message}</FieldError>}
           </FieldGroup>
         </form>
 
@@ -308,41 +267,57 @@ export function CreateGroupDialog() {
           <Button
             type="submit"
             form={CREATE_GROUP_FORM_ID}
+            disabled={isPending}
             className="h-10 rounded-xl"
           >
-            Create Group
+            {isPending ? "Creating..." : "Create Group"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
+
 function FriendRow({
-  friend,
-  inviteeId,
-  handleClick,
+  user,
+  onSelect,
+  onRemove,
+  added,
 }: {
-  friend: Friends;
-  inviteeId: string[];
-  handleClick: (invitee: Friends) => void;
+  user: FoundUser;
+  onSelect?: (user: FoundUser) => void;
+  onRemove?: (id: string) => void;
+  added?: boolean;
 }) {
   return (
     <div
-      onClick={() => handleClick(friend)}
-      className={`flex items-center gap-3 rounded-xl border border-border/70 p-3 ${!inviteeId.find((id) => id === friend.id) && "bg-secondary/90 text-secondary-foreground"}`}
+      onClick={() => !added && onSelect?.(user)}
+      className={`flex items-center gap-3 rounded-xl border border-border/70 p-3 ${
+        onSelect && !added ? "cursor-pointer bg-secondary/90 text-secondary-foreground" : ""
+      }`}
     >
       <Avatar>
-        <AvatarFallback>
-          {inviteeId.find((i) => i === friend.id) ? friend.name[0] : <Check />}
-        </AvatarFallback>
+        <AvatarFallback>{user.name[0]?.toUpperCase()}</AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{friend.name}</p>
-        <p className="truncate text-xs text-muted-foreground">{friend.email}</p>
+        <p className="truncate text-sm font-medium">{user.name}</p>
+        <p className="truncate text-xs text-muted-foreground">{user.email}</p>
       </div>
-      <p className="shrink-0 text-[11px] text-muted-foreground">
-        No shared groups
-      </p>
+      {added && <span className="text-xs text-muted-foreground">Added</span>}
+      {onRemove && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Remove ${user.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove(user._id);
+          }}
+        >
+          <X />
+        </Button>
+      )}
     </div>
   );
 }

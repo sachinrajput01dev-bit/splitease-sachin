@@ -7,9 +7,8 @@ import { Input } from '~/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '~/components/ui/select'
 import { CreateGroupDialog } from '~/components/groups/group-create' 
 import { GroupCard } from '~/components/groups/group-card'
-import { groupCategories } from '~/components/groups/group-create'
-import useGroup from '../../usegroup'
-import useExpense from '../../useExpense'
+import { groupCategories } from '~/lib/group-categoary'
+import useGroups from '../../tanstack-getters/group'
 export type GroupCategoryId = 'trip' | 'hostel' | 'flatmates' | 'party' | 'college' | 'general'
 type CategoryFilter = GroupCategoryId | 'all'
 
@@ -19,27 +18,24 @@ const categoryFilterItems: { value: CategoryFilter; label: string }[] = [
 ]
 
 export default function GroupsPage() {
-  const {groups , getGroup} = useGroup()
   const [query, setQuery] = useState('')
-  const {expense , getExpense , balance , getBalancedUsers} = useExpense()
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all')
-  useEffect(() => {
-    getGroup() 
-  } , [])
+  const {isPending , isError , data:groupsandTheirMembers} = useGroups()
+
   const visibleGroups = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
 
-    return groups?.filter((group) => {
-      const matchesCategory = categoryFilter === 'all' || group.groupCategoary === categoryFilter
+    return groupsandTheirMembers?.filter((i) => {
+      const matchesCategory = categoryFilter === 'all' || i.group.category === categoryFilter
       const matchesQuery =
         !normalizedQuery ||
-        group.groupName.toLowerCase().includes(normalizedQuery) ||
-        group.groupDescription?.toLowerCase().includes(normalizedQuery)
+        i.group.name.toLowerCase().includes(normalizedQuery) ||
+        i.group.description?.toLowerCase().includes(normalizedQuery)
 
       return matchesCategory && matchesQuery
     })
-  }, [groups, query, categoryFilter])
-  console.log(groups ,"groups in gorupProvider")
+  }, [groupsandTheirMembers, query, categoryFilter])
+  console.log(groupsandTheirMembers ,"groups in gorupProvider")
  console.log("this is the Visible groups" , visibleGroups)
   return (
     <>
@@ -91,13 +87,13 @@ export default function GroupsPage() {
              </Select>
            </section>
      
-           {visibleGroups.length === 0 ? (
+           {visibleGroups?.length === 0 ? (
              <p role="status" className="mt-5 rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
                No groups match your search. Try another name or create a new group.
              </p>
            ) : (
              <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-               {visibleGroups.map((group , i) => (
+               {visibleGroups?.map((group , i) => (
                  <li key={i}>
                    <GroupCard group={group} yourNet={100} />
                  </li>

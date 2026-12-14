@@ -6,11 +6,10 @@ import { getSplitRemainder, type SplitInputs, type SplitMethod } from './split'
 import { Input } from '~/components/ui/input'
 import { cn } from '~/lib/utils'
 import { Avatar, AvatarFallback } from '~/components/ui/avatar'
-import { type Friends } from '../../../FriendsProvider'
-import useAuth from '../../../auth-functions/useauth'
+import useUser from '../../../tanstack-getters/user'
  type ParticipantPickerProps = {
-  members: Friends[]
-  selectedIds: string[]
+   members:{id:string , name:string , email:string}[]
+   selectedIds: string[]
   method: SplitMethod
   amount: number
   inputs: SplitInputs
@@ -43,7 +42,7 @@ export function ParticipantPicker({
   onToggle,
   onInputChange,
 }: ParticipantPickerProps) {
-  const {user} = useAuth()
+  const {data:user} = useUser()
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs text-muted-foreground" aria-live="polite">
@@ -53,7 +52,7 @@ export function ParticipantPicker({
       <ul className={cn('grid grid-cols-1 gap-2', method === 'equal' && 'sm:grid-cols-2')}>
         {members.map((member) => {
           const selected = selectedIds.includes(member.id)
-          const label = member.id === user?.id ? `${member.name} (You)` : member.name
+          const label = member.id === user?._id ? `${member.name} (You)` : member.name
 
           return (
             <li
@@ -70,7 +69,7 @@ export function ParticipantPicker({
                 className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <Avatar>
-                  <AvatarFallback>{ }</AvatarFallback>
+                  <AvatarFallback>{member.name[0] }</AvatarFallback>
                 </Avatar>
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
                 {selected && <Check aria-hidden="true" className="size-4 shrink-0 text-primary" />}

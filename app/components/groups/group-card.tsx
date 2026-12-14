@@ -4,7 +4,6 @@ import { ArrowRight, Plus } from 'lucide-react'
 import { Badge } from '~/components/ui/badge'
 import { Card, CardContent } from '~/components/ui/card'
 import { cn } from '~/lib/utils'
-import { type FrontendGroupStructure, type Groups } from '../../../dbforfrontend/groups'
 import { type GroupCategoryId } from '~/routes/group'
 import { Plane , House , Users , PartyPopper , CalendarDays , Layers , type LucideIcon } from 'lucide-react'
 import { Avatar, AvatarFallback } from '../ui/avatar'
@@ -31,7 +30,7 @@ export const groupCategories: GroupCategory[] = [
 export function getCategory(id: GroupCategoryId) {
   return groupCategories.find((category) => category.id === id) ?? groupCategories[0]
 }
-export function GroupCard({ group ,  yourNet }: { group: FrontendGroupStructure; yourNet: number }) {
+export function GroupCard({ group ,  yourNet }: { group:Record<string ,any> ,  yourNet: number }) {
   const category = "all" 
   const groupDetail = group.group
   const CategoryIcon = getCategory(groupDetail.groupCategoary as GroupCategoryId).icon
@@ -41,7 +40,7 @@ export function GroupCard({ group ,  yourNet }: { group: FrontendGroupStructure;
  const balance = 0 
   return (
     <Link
-      to={`/groups/${groupDetail.id}`}
+      to={`/groups/${groupDetail._id}`}
       className="group block h-full rounded-2xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <Card className="h-full rounded-2xl border-border/80 shadow-sm transition-colors group-hover:border-primary/30 group-hover:bg-muted/30">
@@ -54,8 +53,8 @@ export function GroupCard({ group ,  yourNet }: { group: FrontendGroupStructure;
           </div>
 
           <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold">{groupDetail.groupName}</h2>
-            <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">{groupDetail.groupDescription}</p>
+            <h2 className="truncate text-base font-semibold">{groupDetail.name}</h2>
+            <p className="mt-1 line-clamp-2 text-sm leading-6 text-muted-foreground">{groupDetail.description}</p>
           </div>
 
           <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/70 pt-4">
@@ -63,7 +62,7 @@ export function GroupCard({ group ,  yourNet }: { group: FrontendGroupStructure;
               {visibleMembers.map((member, index) => (
                 <Avatar>
                   <AvatarFallback>
-                    {member.name[0]}
+                    {member.user.name[0]}
                   </AvatarFallback>
                </Avatar> 
               ))}

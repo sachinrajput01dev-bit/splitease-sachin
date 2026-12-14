@@ -2,27 +2,21 @@
 import { Outlet, redirect } from "react-router";
 import type { Route } from "./+types/app";
 import { DashboardNavigation } from "~/components/ui/navigation";
-import useAuth from "../../auth-functions/useauth";
-import { readAccessToken, resolvedSession } from "../../auth-functions/tokener";
 import { Tooltip } from "~/components/ui/tooltip";
-let isUserLoggedIn = false;
-let validUntil = 0;
-export const resetMiddlewareCached = () => {
-  validateUntil = 0;
-};
+import { userQueryOptions } from "../../tanstack-getters/user";
+import { queryClient   } from "../../query-client";
 export const clientMiddleware: Route.ClientMiddlewareFunction[] = [
-  async (request, next) => {
-    console.log("mw run");
-    const url = new URL(request.url);
-    const from = encodeURIComponent(url.pathname + url.search);
-    if (Date.now() >= validUntil) {
-      const session = await resolvedSession();
-      if (!session) throw redirect(`/login?next=${from}  `);
-      validUntil = Date.now() + 60 * 1000;
-    }
-
-    await next();
-  },
+  async ({ request }, next) => {
+    try {
+         const data = await queryClient.fetchQuery(userQueryOptions);
+         if (!data) throw new Error("no user");
+       } catch {
+         const url = new URL(request.url);
+         const from = encodeURIComponent(url.pathname + url.search);
+         throw redirect(`/login?next=${from}`);
+       }
+       return next();
+     },
 ];
 
 export default function AppLayout() {

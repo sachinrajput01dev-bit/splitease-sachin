@@ -11,11 +11,8 @@ import {
 import App from "./app";
 import type { Route } from "./+types/root";
 import "./app.css";
-import AuthProvider from "../auth-functions/authprovider";
-import FriendContextProvider from "../FriendsProvider";
-import GroupContextProvider from "../GroupsProvider";
-import ExpenseProvider from "../expenseProvider";
-
+import { queryClient } from "../query-client";
+import { Toaster } from "./components/ui/toast";
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
   {
@@ -48,30 +45,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function root() {
-  const queryclient = new QueryClient({
-    defaultOptions: {
-      queries: {
-        staleTime: 60000 * 5,
-        retry: 1,
-      },
-    },
-  });
+
 
   return (
-    <QueryClientProvider client={queryclient}>
-      <AuthProvider>
-        <FriendContextProvider>
-          <GroupContextProvider>
-            <ExpenseProvider>
-              <TooltipProvider>
+    <QueryClientProvider client={queryClient}>
+             <TooltipProvider>
                             <App />
+                            <Toaster/>
                           </TooltipProvider>
                          
-            </ExpenseProvider>
-            </GroupContextProvider>
-        </FriendContextProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+   </QueryClientProvider>
   );
 }
 
