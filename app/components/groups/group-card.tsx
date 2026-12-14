@@ -59,10 +59,10 @@ export function GroupCard({ group ,  yourNet }: { group:Record<string ,any> ,  y
 
           <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/70 pt-4">
             <div className="flex items-center pl-2">
-              {visibleMembers.map((member, index) => (
+              {visibleMembers?.map((member, index) => (
                 <Avatar>
                   <AvatarFallback>
-                    {member.user.name[0]}
+                    {member?.user?.name[0]}
                   </AvatarFallback>
                </Avatar> 
               ))}

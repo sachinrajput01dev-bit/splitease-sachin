@@ -57,7 +57,7 @@ export default function GroupDetailPage({ params }: Route.ComponentProps) {
   const yourBalance = 0;
   const totalSpent = 0;
   const memberNameById = new Map(
-    group.members.map((member) => [member.user._id, member.user.name]),
+    group.members.map((member) => [member?.user?._id, member?.user?.name]),
   );
 
   return (
