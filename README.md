@@ -55,8 +55,7 @@ Example (variable names may differ, so always follow `.env.example`):
 ```env
 PORT=3000
 MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/<db>
-ACCESS_TOKEN_SECRET=your_long_random_secret
-REFRESH_TOKEN_SECRET=another_long_random_secret
+JWT_SECRET=xyx
 CLIENT_URL=http://localhost:5173
 ```
 
