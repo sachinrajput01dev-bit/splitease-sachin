@@ -7,9 +7,13 @@ export default defineConfig({
   resolve: {
     tsconfigPaths: true,
   },
+  optimizeDeps: {
+    entries: ["app/**/*.{ts,tsx}"],
+    include: ["@base-ui/react/button", "class-variance-authority"],
+  },
   server: {
     proxy: {
-      "/api": {
+      "/api/": {
         target: "http://localhost:3000", 
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ""),

@@ -96,7 +96,7 @@ export default function GroupsPage() {
              <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                {visibleGroups.map((group , i) => (
                  <li key={i}>
-                   <GroupCard group={group} yourNet={100} />
+                   <GroupCard group={group} yourNet={100} key={i} />
                  </li>
                ))}
              </ul>
