@@ -57,29 +57,36 @@ const loggedUserBodySchema = z.object({
 type loggedUserBodyType = z.infer<typeof loggedUserBodySchema>;
 export async function loggedUser(req: Request, res: Response) {
   try {
-    const data: loggedUserBodyType = req.body;
-    console.log(data);
-    const result = loggedUserBodySchema.safeParse(data);
+    const result = loggedUserBodySchema.safeParse(req.body);
     if (!result.success)
-      return res.status(400).json({ message: "failed to logged user" });
+      return res.status(400).json({ message: "invalid email or password format" });
+
+    const { email, password } = result.data;
+
     const user = await userModel
-      .findOne({ email: data.email })
-      .lean<sessionUser>();
-    if (!user) return res.status(404).json({ message: "user not found" });
+      .findOne({ email })
+      .select("+password")
+      .lean<sessionUser & { password: string }>();
+
+    // same message for both cases, so nobody can tell which emails exist
+    if (!user || !(await bcrypt.compare(password, user.password)))
+      return res.status(401).json({ message: "invalid email or password" });
+
     const session = await SessionModel.create({ userId: user._id });
-    const { success, sessionId, userId } = await createRefreshToken(
-      session.id,
-      res,
-    );
+    const { success, sessionId, userId } = await createRefreshToken(session.id, res);
     if (!success) throw new Error("creating refresh token failed");
+
     const token = await createAccessToken({ sessionId, userId, res });
     if (!token) throw new Error("failed to create access token");
-    res.status(200).json({ user: user });
+
+    const { password: _, ...safeUser } = user;
+    return res.status(200).json({ user: safeUser });
   } catch (err) {
     console.log(err);
-    res.status(500).json({ message: "Internal Server Error" });
+    return res.status(500).json({ message: "Internal Server Error" });
   }
 }
+
 export async function getSession(req: Request, res: Response) {
   const user = await resolvedSession(req, res);
   if (!user) return res.status(401).json({ message: "unauthenticated" });
