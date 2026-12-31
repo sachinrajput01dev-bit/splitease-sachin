@@ -75,20 +75,21 @@ export type ExpenseFields = InferSchemaType<typeof expenseSchema>;
 export type ExpenseDocument = ExpenseFields & {
   _id: Types.ObjectId;
 };
+
 function hasUniqueUserOnSplitsPerExpense(splits: splitsSchemaType[]) {
-  const ids = splits.map((s) => s.user);
-  const set = new Set(ids);
-  return ids.length === set.size;
+  const ids = splits.map((s) => String(s.user));
+  return new Set(ids).size === ids.length;
 }
+
 const toPaise = (n: number) => Math.round(n * 100);
-const expenseModel = model("expenses", expenseSchema);
-expenseSchema.pre("save",async function (next) {
-  const sum = this.splits.reduce((s , x)=>s + toPaise(x as number) , 0  )
+
+expenseSchema.pre("validate", function () {
+  const sum = this.splits.reduce((s, x) => s + toPaise(x.amount as number), 0);
+
   if (sum > toPaise(this.amount)) {
-    this.invalidate(
-      "splits",
-       `Splits (${sum / 100}) exceed amount (${this.amount})`,
-    )
+    this.invalidate("splits", `Splits (${sum / 100}) exceed amount (${this.amount})`);
   }
-} )
+});
+
+const expenseModel = model("expenses", expenseSchema);
 export default expenseModel;

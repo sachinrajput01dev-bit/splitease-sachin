@@ -13,7 +13,6 @@ export default [
   ]),
   layout("layouts/app.tsx", [
     route("dashboard", "routes/dashboard.tsx"),
-    route("friends", "routes/friend.tsx"),
     route("groups", "routes/group.tsx"),
     route("groups/:groupId", "routes/group-detail.tsx"),
   ]),

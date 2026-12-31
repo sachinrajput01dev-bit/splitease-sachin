@@ -6,8 +6,7 @@ import {
   LogOut,
   Activity,
   ArrowDownLeft,
-  ArrowRight,
-  LayoutDashboard,
+  ArrowRight, LayoutDashboard,
   Menu,
   Plus,
   Settings2,
@@ -24,7 +23,7 @@ import {
   DialogTrigger,
 } from "~/components/ui/dialog";
 import { cn } from "cn";
-import { href, NavLink, useNavigate } from "react-router";
+import { href, Link, NavLink, useNavigate } from "react-router";
 import { AddExpenseDialog } from "../expense/add-new-expense-dialog";
 import useUser from "../../../tanstack-getters/user";
 import { useQueryClient } from "@tanstack/react-query";
@@ -33,8 +32,6 @@ import { toast } from "./toast";
 const navigationItems = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
   { label: "My groups", href: "/groups", icon: Users },
-  { label: "Friends", href: "/friends", icon: UserPlus },
-  { label: "Activity", href: "/activity", icon: Activity },
 ];
 function DashboardLogo() {
   return (
@@ -159,17 +156,17 @@ function NavigationLinks() {
 function MobileMenuLinks({ onNavigate }: { onNavigate: () => void }) {
   return (
     <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
-      {navigationItems.map(({ label, href, icon: Icon, active }) => (
-        <a
+      {navigationItems.map(({ label, href, icon: Icon }) => (
+        <NavLink
           key={label}
-          href={href}
-          onClick={onNavigate}
-          aria-current={active ? "page" : undefined}
-          className={`flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors ${active ? "bg-primary/8 text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
-        >
+         to={href}
+          className={({ isActive }) =>
+                      ` flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${isActive && "bg-primary text-primary-foreground"} hover:bg-secondary hover:text-secondary-foreground`
+                    }
+                    >
           <Icon className="size-4" />
           <span>{label}</span>
-        </a>
+        </NavLink>
       ))}
     </nav>
   );
@@ -251,7 +248,7 @@ export function DashboardNavigation() {
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
             Know what is paid, pending, and still owed.
           </p>
-          
+
         </div>
         <AddExpenseDialog />
         <div className="mt-4">
