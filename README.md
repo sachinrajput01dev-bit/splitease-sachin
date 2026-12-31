@@ -2,107 +2,174 @@
 
 An expense-splitting app: create groups, add members, log expenses and see who owes whom.
 
-- **Frontend:** React (React Router), TypeScript, TanStack Query, react-hook-form + zod
-- **Backend:** Node.js, Express, MongoDB (Mongoose), zod, TypeScript
-- **Auth:** access token + refresh token
+**Live app:** https://spliteasy-sachin.netlify.app
 
-Both the frontend and the backend are written in TypeScript.
+## Features
+
+- Groups and members (add members by email)
+- Expenses with validation on exact splits
+- Settle-up suggestions based on group balances
+- Two-step settlement: the payer reports a payment, the receiver confirms or rejects it
+- Cookie-based authentication with access and refresh tokens
+
+## Tech stack
+
+- **Frontend:** React, React Router (framework mode), TypeScript, TanStack Query, react-hook-form, zod
+- **Backend:** Node.js, Express, TypeScript, MongoDB (Mongoose), zod
+- **Hosting:** Netlify (frontend), Render (backend)
 
 ## Project structure
 
 ```
 splitease-sachin/
-├── backend/        # Express + MongoDB API
-├── app/            # Frontend routes and UI
-├── api-functions/  # Mutations (TanStack Query)
-├── tanstack-getters/  # Queries (TanStack Query)
-└── package.json    # Frontend package
+├── backend/            # Express + MongoDB API
+├── app/                # Frontend routes and UI
+├── api-functions/      # Mutations (TanStack Query)
+├── tanstack-getters/   # Queries (TanStack Query)
+├── public/_redirects   # Netlify API proxy and SPA fallback
+└── package.json        # Frontend package
 ```
 
-## Prerequisites
+## How requests reach the API
 
-- Node.js 20.6 or newer (needed for `--env-file`)
-- npm
-- A MongoDB database (local, or a free MongoDB Atlas cluster)
+The frontend always calls `/api/...`. The `/api` prefix is removed before the request reaches Express.
+
+| Environment | Forwarded by | Destination |
+| --- | --- | --- |
+| Local | Vite proxy (`vite.config.ts`) | `http://localhost:3000` |
+| Production | Netlify (`public/_redirects`) | `https://splitease-sachin.onrender.com` |
+
+The browser sees a single origin, so the `SameSite=Strict` auth cookies work in both environments.
 
 ## Getting started
 
-### 1. Start the backend
+### Prerequisites
+
+- Node.js 20.6 or newer (needed for `--env-file`)
+- npm
+- MongoDB (local or MongoDB Atlas)
+
+### 1. Backend
 
 ```bash
 cd backend
-```
-
-Create your env file from the example:
-
-```bash
 cp .env.example .env
-```
-
-Open `.env` and fill in the values:
-
-- Paste your **MongoDB URI**
-- Set the **JWT secrets** used to sign and decode the access and refresh tokens (use long random strings)
-
-Generate a strong secret with:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
-```
-
-Example (variable names may differ, so always follow `.env.example`):
-
-```env
-PORT=3000
-MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/<db>
-JWT_SECRET=xyx
-CLIENT_URL=http://localhost:5173
-```
-
-Install dependencies and run:
-
-```bash
-npm install
-npx tsx watch --env-file=.env index.ts
-```
-
-The `--env-file` flag loads `.env` directly, so no `dotenv` package is needed. The API should now be running on the port you set.
-
-### 2. Start the frontend
-
-Go one directory up to the repo root:
-
-```bash
-cd ..
 npm install
 npm run dev
 ```
 
-Open the URL printed in the terminal (usually http://localhost:5173) and enjoy the app.
+Fill in `.env` before starting. Follow `.env.example` for the exact variable names:
+
+```env
+PORT=3000
+MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/<db>
+JWT_SECRET=<long-random-string>
+FRONTEND_URL=http://localhost:5173
+```
+
+Generate a secret with:
+
+```bash
+openssl rand -hex 32
+```
+
+### 2. Frontend
+
+In a second terminal, from the repo root:
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5173.
 
 ## Authentication
 
-The app uses a two-token system:
+- Both tokens are stored in `HttpOnly` cookies, so frontend JavaScript cannot read them.
+- The **access token** is short-lived and proves who you are on each request.
+- The **refresh token** is long-lived and tied to a session stored in the database.
+- The auth middleware issues a new access token when needed, so you stay signed in.
+- Logging out deletes the session and clears both cookies.
 
-- **Access token:** short-lived, sent with API requests to prove who you are.
-- **Refresh token:** long-lived, used to get a new access token when the old one expires, so you stay logged in without signing in again.
+## Tests
 
-If a request fails because the access token expired, the client uses the refresh token to get a new one and retries.
+Unit tests for the settlement suggestion calculation (`calculateSettlementAccounts`) are in `backend/test/splitup.test.js`, written with Jest.
 
-## Environment and secrets
+Run them with:
 
-- Never commit `.env`. It is listed in `.gitignore`.
-- Commit only `.env.example`, with placeholder values.
-- If a secret is ever committed by mistake, rotate it immediately.
+    cd backend
+    npm install
+    npm run test
+
+They cover:
+
+- Three people with unequal payments
+- Four people, where one person pays two others
+- Everyone paid the same amount (nothing to settle)
+- No expenses (nothing to settle)
+## Settlements
+
+| Status | Effect on the amount to settle |
+| --- | --- |
+| Succeeded | Subtracted |
+| Reported | Shown as awaiting confirmation |
+| Rejected | Shown as rejected, not subtracted |
+
+## Expense validation
+
+For exact splits:
+
+- Split amounts cannot add up to more than the expense amount.
+- A participant cannot appear twice in the same expense.
+
+Both rules are enforced by the backend and the database.
+
 ## Deployment
 
-- **Frontend:** Netlify (see `netlify.toml`). Set the API URL as an environment variable in the Netlify dashboard.
-- **Backend:** deploy to a host that runs long-lived Node servers (Render, Railway, Fly.io or a VPS). Set the same variables from `.env` in that host's dashboard.
-- Set CORS on the backend to allow only your frontend domain. If the frontend and backend are on different domains, cookies need `secure: true` and `sameSite: "none"`.
+### Backend (Render)
+
+Create a **Web Service** with these settings:
+
+| Setting | Value |
+| --- | --- |
+| Language | Node |
+| Root Directory | `backend` |
+| Build Command | `npm install` |
+| Start Command | `npm start` |
+
+- `npm start` runs `tsx index.ts`, so `tsx` must be listed in `dependencies`.
+- Add the variables from `.env.example` in the **Environment** tab. Do not set `PORT`.
+- Set `FRONTEND_URL=https://spliteasy-sachin.netlify.app` (no trailing slash).
+- Allow Render to connect in MongoDB Atlas under **Network Access**.
+- On the free plan, the service sleeps when idle, so the first request can be slow.
+
+### Frontend (Netlify)
+
+| Setting | Value |
+| --- | --- |
+| Build command | `npm run build` |
+| Publish directory | `build/client` |
+
+`public/_redirects`:
+
+```
+/api/*   https://splitease-sachin.onrender.com/:splat   200
+/*       /index.html                                    200
+```
+
+No API URL environment variable is needed.
 
 ## Scripts
+
 | Where | Command | What it does |
 | --- | --- | --- |
-| `backend/` | `npx tsx watch --env-file=.env index.ts` | Run the API with auto-reload |
+| `backend/` | `npm run dev` | Run the API with auto-reload |
+| `backend/` | `npm start` | Run the API in production |
 | root | `npm run dev` | Run the frontend dev server |
 | root | `npm run build` | Build the frontend for production |
+
+## Secrets
+
+- Never commit `.env`. Commit only `.env.example` with placeholder values.
+- If a secret is committed or shared by mistake, change it immediately.
