@@ -23,7 +23,8 @@ app.use(cookieParser());
 app.use(express.json());
 async function start() {
   await connectDB();
-  app.listen(3000, () => console.log("running on 3000"));
+  const port = Number(process.env.PORT) || 3000 
+  app.listen(port, () => console.log(`running on ${port}`));
 }
 app.get("/user", requireAuth, (req, res) => {
   res.status(200).json({ message: "you sucessful reach /user" });
