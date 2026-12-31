@@ -93,9 +93,9 @@ export default function GroupsPage() {
                No groups match your search. Try another name or create a new group.
              </p>
            ) : (
-             <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+             <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 min-h-0 flex-1 overflow-y-auto ">
                {visibleGroups.map((group , i) => (
-                 <li key={i}>
+                 <li key={i} className='m-2 '>
                    <GroupCard group={group} yourNet={100} key={i} />
                  </li>
                ))}
