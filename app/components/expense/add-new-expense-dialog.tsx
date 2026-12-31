@@ -1,4 +1,5 @@
 "use client";
+
 import { type Group, type GroupWithMembers } from "../../../types/group";
 import { useEffect, useState, type FormEvent } from "react";
 import { ParticipantPicker } from "./participant-picker";
@@ -6,6 +7,7 @@ import { ExpenseCategoryPicker } from "./expense-categoary-picker";
 import {
   buildShares,
   splitMethods,
+  toCents,
   type SplitInputs,
   type SplitMethod,
   type SplitResult,
@@ -14,7 +16,6 @@ import type {
   ExpenseCategory,
   ExpenseCategoryId,
 } from "./expense-categoary-picker";
-
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -42,10 +43,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
-import { Plus } from "lucide-react";
+import { Info, Plus } from "lucide-react";
 import useGroups from "../../../tanstack-getters/group";
 import useUser from "../../../tanstack-getters/user";
 import useCreateExpense from "../../../api-functions/create-expense";
+import { useParams } from "react-router";
+import { create } from "axios";
 
 const EXPENSE_FORM_ID = "add-expense-form";
 
@@ -86,30 +89,10 @@ function createDraft(
   };
 }
 
-function validateDraft(
-  draft: ExpenseDraft,
-  group: Group | undefined,
-  split: SplitResult,
-): ExpenseErrors {
-  const errors: ExpenseErrors = {};
-  const amount = Number(draft.amount);
-
-  if (!group) errors.group = "Choose a group for this expense.";
-  if (!draft.title.trim())
-    errors.title = "Add a short description, like Dinner or Groceries.";
-  if (!Number.isFinite(amount) || amount <= 0)
-    errors.amount = "Enter an amount greater than 0.";
-  if (draft.participantIds.length === 0)
-    errors.participants = "Pick at least one person to split with.";
-  if (!errors.amount && !errors.participants && !split.ok)
-    errors.split = split.error;
-
-  return errors;
-}
-
 export function AddExpenseDialog() {
   const { data: groups = [] } = useGroups();
   const { data: user } = useUser();
+  const { groupId: group_Id } = useParams();
   const userId = user?._id;
   const {
     onSubmit,
@@ -119,21 +102,21 @@ export function AddExpenseDialog() {
     getValues,
     setError,
   } = useCreateExpense(() => setOpen(false));
+  const initalGroup = groups.find((g) => g.group._id === group_Id) ?? groups[0];
   const [draft, setDraft] = useState<ExpenseDraft>(() =>
-    createDraft(undefined, userId),
+    createDraft(initalGroup, userId),
   );
   const [open, setOpen] = useState(false);
 
+  const toPaise = (n: number) => Math.round(n * 100);
   const selectedGroup = groups.find((item) => item.group._id === draft.groupId);
+  useEffect(() => {
+    console.log(group_Id);
+    createDraft(initalGroup, userId);
+  }, [group_Id, userId, groups]);
+
   const members = selectedGroup?.members ?? [];
   const amount = Number(draft.amount);
-  const split = buildShares({
-    method: draft.splitMethod,
-    amount,
-    participantIds: draft.participantIds,
-    inputs: draft.splitInputs,
-  });
-
   const groupItems = groups.map(({ group }) => ({
     value: group._id,
     label: group.name,
@@ -153,7 +136,7 @@ export function AddExpenseDialog() {
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
-      setDraft(createDraft(groups?.[0], user?._id));
+      setDraft(createDraft(initalGroup, user?._id));
     }
     setOpen(nextOpen);
   }
@@ -162,21 +145,44 @@ export function AddExpenseDialog() {
     const group = groups?.find(({ group }) => group._id === groupId);
     updateDraft({
       groupId,
-      paidById: user?.id,
+      paidById: user?._id,
       participantIds: group?.members.map((m) => m.user._id) ?? [],
       splitInputs: {},
     });
   }
 
   function toggleParticipant(memberId: string) {
-    setDraft((current) => ({
-      ...current,
-      participantIds: current.participantIds.includes(memberId)
-        ? current.participantIds.filter((id) => id !== memberId)
-        : [...current.participantIds, memberId],
-    }));
+    // setDraft((current) => ({
+    //   ...current,
+    //   participantIds: current.participantIds.includes(memberId)
+    //     ? current.participantIds.filter((id) => id !== memberId)
+    //     : [...current.participantIds, memberId],
+    //     splitInputs:{...current.splitInputs , [memberId]}
+    // }));
+    setDraft((current) => {
+      const isWantToRemove = current.participantIds.includes(memberId);
+
+      console.log(isWantToRemove, "new draft");
+      if (isWantToRemove) {
+        const newDraft: ExpenseDraft = {
+          ...current,
+          participantIds: current.participantIds.filter(
+            (id) => id !== memberId,
+          ),
+          splitInputs: { ...current.splitInputs, [memberId]: "" },
+        };
+        return newDraft;
+      }
+      return {
+        ...current,
+        participantIds: [...current.participantIds, memberId],
+      };
+    });
   }
 
+  useEffect(() => {
+    console.log(draft, "draft updated");
+  }, [draft]);
   function selectSplitMethod(splitMethod: SplitMethod) {
     updateDraft({ splitMethod, splitInputs: {} });
   }
@@ -196,14 +202,6 @@ export function AddExpenseDialog() {
         type: "manual",
         message: "Please select a group.",
       });
-      return;
-    }
-    if (draft.participantIds.length <= 0) {
-      setError("root", {
-        type: "participants",
-        message: "Please choose one or more to split",
-      });
-      return;
     }
     // if (!split.ok) {
     //   setError("split", {
@@ -214,27 +212,46 @@ export function AddExpenseDialog() {
     // }
 
     // Map your draft's property names to the API schema.
+
     setValue("description", draft.description);
     setValue("group", draft.groupId);
-    setValue("amount", amount);
+    setValue("amount", toCents(amount));
     setValue("category", draft.categoryId);
     setValue("paidAt", draft.date);
-    setValue("participants", draft.participantIds);
-    setValue("paidBy" , draft.paidById)
+    setValue("paidBy", draft.paidById);
+    const result = buildShares({
+      amount: Number(draft.amount),
+      participantIds: draft.participantIds,
+      method: draft.splitMethod,
+      inputs: draft.splitInputs,
+    });
+    if (!result.ok) {
+      setError("splits", {
+        type: "split",
+        message: result.error,
+      });
+      return;
+    }
+    const splits = Object.entries(result.shares).map(([user, split]) => ({
+      user,
+      amount: split,
+    }));
+    console.log("splits", splits);
+    setValue("splits", splits);
+    //
     // React Hook Form handles Zod validation and mutation.
     void onSubmit(event);
   }
-
+  console.log(draft.splitInputs, "split inputs");
   console.log(members, "this is the members list");
+  console.log(errors, "errors on expnese field");
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger>
-        <div className=" flex justify-start px-3 mt-4 ">
-          <Button className="w-full" size={"lg"} onClick={() => setOpen(true)}>
-            <Plus />
-            Add Expense
-          </Button>
-        </div>
+        <Button className={"w-full"} onClick={() => setOpen(true)}>
+          <Plus />
+          Add Expense
+        </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90svh] gap-5 overflow-y-auto rounded-2xl p-5 sm:max-w-lg">
         <DialogHeader className="pr-8">
@@ -357,7 +374,7 @@ export function AddExpenseDialog() {
               </Field>
             </div>
 
-            <FieldSet>
+            <FieldSet data-invalid={errors.splits ? true : undefined}>
               <FieldLegend variant="label">Split between</FieldLegend>
               <div
                 role="group"
@@ -385,17 +402,8 @@ export function AddExpenseDialog() {
                 onToggle={toggleParticipant}
                 onInputChange={updateSplitInput}
               />
-              {errors.root && (
-                <FieldError>
-                  {errors.root.type === "participants"
-                    ? errors.root.message
-                    : ""}
-                </FieldError>
-              )}
-              {errors.root && (
-                <FieldError>
-                  {errors.root.type === "split" && errors.root.message}
-                </FieldError>
+              {errors.splits && (
+                <FieldError className="">{errors.splits.message}</FieldError>
               )}
             </FieldSet>
           </FieldGroup>

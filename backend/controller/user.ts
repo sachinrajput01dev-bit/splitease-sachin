@@ -58,7 +58,7 @@ type loggedUserBodyType = z.infer<typeof loggedUserBodySchema>;
 export async function loggedUser(req: Request, res: Response) {
   try {
     const data: loggedUserBodyType = req.body;
-    console.log(data)
+    console.log(data);
     const result = loggedUserBodySchema.safeParse(data);
     if (!result.success)
       return res.status(400).json({ message: "failed to logged user" });
@@ -101,15 +101,22 @@ export async function logout(req: Request, res: Response) {
   return res.status(200).json({ message: "logged out" });
 }
 const findUserSchema = z.object({
-  email:z.email()
-})
-export async function findUser(req:Request , res:Response) {
-  console.log("running finding user") 
-  console.log(req.query)
-  const {email} = req.query  
+  email: z.email(),
+});
+export async function findUser(req: Request, res: Response) {
+  console.log("running finding user");
+  console.log(req.query);
+  const { email } = req.query;
   const result = findUserSchema.safeParse(req.query);
-  if(!result.success) return res.status(400).json()
-  const user =await userModel.findOne({email:email as string}).lean()
-  if(!user) return res.status(404).json()
-  return res.status(201).json(user)
+  console.log(result.data);
+  if (!result.success)
+    return res.status(409).json({ message: "Validation failed check email" });
+  try {
+    const user = await userModel.findOne({ email: email as string }).lean();
+    if (!user)
+      return res.status(404).json({ message: "No user found with this email" });
+    return res.status(201).json(user);
+  } catch {
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
 }

@@ -1,37 +1,73 @@
-import { z } from "zod";
+import { refine, z } from "zod";
 import expenseModel, { expenseCategories } from "../schemas/expenses";
 import { type Request, Response } from "express";
 import { groupModel } from "../schemas/group";
 import { groupMemberModel } from "../schemas/group-member";
 import { ObjectId } from "mongodb";
-export const createExpenseSchema = z.object({
-  description: z.string(),
-  amount: z.number().positive("Amount must be greater than zero"),
-  paidBy: z.string(),
-  group: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid group ID"),
-
-  category: z.enum(expenseCategories),
-
-  paidAt: z.coerce.date({
-    error: "Invalid payment date",
-  }),
+export const createExpneseSplit = z.object({
+  user: z.string(),
+  amount: z.number(),
 });
+export const createExpenseSchema = z
+  .object({
+    description: z.string(),
+    amount: z.number().positive("Amount must be greater than zero"),
+    paidBy: z.string(),
+    group: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid group ID"),
 
+    category: z.enum(expenseCategories),
+
+    paidAt: z.coerce.date({
+      error: "Invalid payment date",
+    }),
+    splits: z
+      .array(createExpneseSplit)
+      .min(1, "At least one split is required"),
+  })
+  .superRefine((data, ctx) => {
+    const ids = data.splits.map((s) => s.user);
+    const set = new Set(ids);
+    if (ids.length !== set.size) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["splits"],
+        message: "A user can appear only once",
+      });
+    }
+    const sum = data.splits.reduce((s, x) => s + x.amount, 0);
+    if (sum > data.amount) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["splits"],
+        message: "splits exeed the total amount",
+      });
+    }
+    if (sum < data.amount) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["splits"],
+        message:"splits should add upto total amount"
+      })
+    }
+  });
+export type createExpenseSplitType = z.infer<typeof createExpneseSplit>;
 export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
 export async function createExpense(req: Request, res: Response) {
   const user = req.user;
   const data: CreateExpenseInput = req.body;
-  console.log(data)
-  const result = createExpenseSchema.safeParse(data);
+  console.log(data);
+
+  const result = await createExpenseSchema.safeParseAsync(data);
+  console.log(result.error)
   if (!result.success) return res.status(400).json();
   try {
     const expense = await expenseModel.create(data);
+    console.log(expense)
     if (!expense) return res.status(500).json();
     return res.status(200).json();
   } catch (err) {
-    console.log(err)
+    console.log(err);
   }
-  
 }
 export async function getGroupExpenses(req: Request, res: Response) {
   try {

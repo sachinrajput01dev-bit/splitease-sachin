@@ -20,30 +20,38 @@ export const EXPENSE_CATEGORIES = [
   "other",
 ] as const;
 
-// Zod schema
-export const createExpenseSchema = z.object({
-  participants:z.array(z.string()).min(1 , "please choose at least one member"),
-  description: z.string().min(2),
-  amount: z.number().positive("Amount must be greater than zero"),
-paidBy:z.string(),
-  group: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid group ID"),
-
-  category: z.enum(EXPENSE_CATEGORIES),
-
-  paidAt: z
-    .string()
-    .min(1, "Select payment date")
-    .refine(
-      (value) => !Number.isNaN(Date.parse(value)),
-      "Invalid payment date",
-    ),
+export const createExpneseSplit = z.object({
+  user: z.string(),
+  amount: z.number(),
 });
+export const createExpenseSchema = z
+  .object({
+    description: z.string().min(2, "Please provide a description to expense"),
+    amount: z.number().positive("Amount must be greater than zero"),
+    paidBy: z.string(),
+    group: z.string().regex(/^[0-9a-fA-F]{24}$/, "Invalid group ID"),
+    category: z.enum(EXPENSE_CATEGORIES),
+    paidAt: z.string(),
+    splits: z.array(createExpneseSplit).min(1, "Enter at least one share"),
+  })
+  .superRefine((data, ctx) => {
+    const ids = data.splits.map((s) => s.user);
+    const set = new Set(ids);
+    if (ids.length !== set.size) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["splits"],
+        message: "A user can appear only once",
+      });
+    }
+  });
+// Zod schema
 
 export type CreateExpenseBody = z.infer<typeof createExpenseSchema>;
 
 export default function useCreateExpense(onDone?: () => void) {
   const qc = useQueryClient();
- const {data:user} = useUser()
+  const { data: user } = useUser();
   const { setError, ...form } = useForm<CreateExpenseBody>({
     resolver: zodResolver(createExpenseSchema),
 
@@ -51,8 +59,9 @@ export default function useCreateExpense(onDone?: () => void) {
       amount: 0,
       group: "",
       category: "food",
-     paidBy:user?._id,
+      paidBy: user?._id,
       paidAt: new Date().toISOString().slice(0, 10),
+      splits: [],
     },
   });
 
@@ -72,11 +81,19 @@ export default function useCreateExpense(onDone?: () => void) {
 
     onSuccess: (_data, variables) => {
       // Refresh expenses for this group
-      qc.invalidateQueries({
-        queryKey: ["groups", variables.group, "expenses"],
-        refetchType:"active"
-      });
+       Promise.all([
 
+        qc.invalidateQueries({
+           queryKey: ["groups", variables.group, "expenses"],
+           refetchType: "active",
+         }),
+         qc.invalidateQueries({
+        queryKey:["groups" , variables.group , "balance"], refetchType:"active"
+        }), 
+       qc.invalidateQueries({
+         queryKey:["groups" , variables.group , "settlement-suggestion"]
+       })  
+      ])    
       // Refresh user's expenses if this query exists
       qc.invalidateQueries({
         queryKey: ["current-user", "expenses"],

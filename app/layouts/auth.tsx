@@ -1,6 +1,7 @@
-
 import type { ReactNode } from "react";
-import { Outlet } from "react-router";
+import { Navigate, Outlet } from "react-router";
+import useUser from "../../tanstack-getters/user";
+import { SplitLoader } from "~/components/loading/loading";
 
 type AuthLayoutProps = {
   children: ReactNode;
@@ -30,17 +31,20 @@ export function BrandLogo() {
     </div>
   );
 }
-export default    function AuthLayout() {
+export default function AuthLayout() {
+  const {data:user , isPending , isError} = useUser()
+  if(isPending) return <SplitLoader/>
+  if(user ) return <Navigate to="/" replace />
+  console.log(user , "this is the user in auth layout")
   return (
+  
     <main className="login-page flex min-h-svh flex-col bg-background px-4 py-8 sm:px-6 sm:py-10">
       <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-center gap-7">
         <header className="flex justify-center">
-          <BrandLogo/>
+          <BrandLogo />
         </header>
-        <section
-          className="flex  flex-col items-center gap-6"
-        >
-          <Outlet/>
+        <section className="flex  flex-col items-center gap-6">
+          <Outlet />
           <p className="max-w-sm text-center text-xs leading-5 text-muted-foreground">
             By continuing, you agree to SplitEasy&apos;s{" "}
             <a

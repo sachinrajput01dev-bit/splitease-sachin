@@ -49,17 +49,17 @@ export default async function createGroup(req: Request, res: Response) {
         role: "member",
       })),
     ]);
-    const populateMembers =  await groupMemberModel.find() 
-    
+    const populateMembers = await groupMemberModel.find();
+
     return res.status(201).json({ group, members });
   } catch (err) {
-    console.log(err)
+    console.log(err);
     await groupModel.deleteOne({ _id: group._id });
     res.status(500).json();
   }
 }
 export async function getGroups(req: Request, res: Response) {
-  console.log("running me")
+  console.log("running me");
   const user = req.user;
   const mine = await groupMemberModel.find({ user: user._id });
   const groupIds = mine.map((m) => m.group);
@@ -84,4 +84,35 @@ export async function getGroups(req: Request, res: Response) {
       members: byGroup.get(String(g._id)) ?? [],
     })),
   );
+}
+export async function addMembres(req: Request, res: Response) {
+  const groupId = req.query.groupId;
+  const { userId } = req.body;
+  const isUserExited = await userModel.findById(userId).lean();
+  if (!isUserExited)
+    return res.status(400).json({ message: "User not found check email" });
+  try {
+    const isUserAlreadyMember = await groupMemberModel.findOne({
+      group: groupId as string,
+      user: isUserExited._id,
+    });
+    if (isUserAlreadyMember)
+      return res
+        .status(409)
+        .json({ message: `${isUserExited.name} is already part of group` });
+    
+    const created = await groupMemberModel.create({
+       user: isUserExited._id,
+       group: groupId as string,
+     });
+     const member = await created.populate("user", "name email");
+        return res
+      .status(201)
+      .json({
+        member: member,
+        message: `${isUserExited.name} joined the group with email ${isUserExited.email} `,
+      });
+  } catch {
+    return res.status(500).json({ message: "Internal Server Error" });
+  }
 }

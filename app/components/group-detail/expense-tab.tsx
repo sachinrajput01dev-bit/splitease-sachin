@@ -17,23 +17,11 @@ import { CircleHelp, Pencil, Trash2 } from "lucide-react";
 import useDeleteExpense from "../../../api-functions/delete-expense";
 import { useState } from "react";
 import { EditExpenseDialog } from "../expense/update-expense-dialog";
-
+import type { Expense } from "../../../types/expense";
+import { ConvertorInWhole } from "../../../backend/utils/converInWhole";
 // outside the component, built once
 const categoryById = Object.fromEntries(expenseCategories.map((c) => [c.id, c]));
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
-export type Expense = {
-  _id: string;
-  description: string;
-  amount: number;
-  date: string;
-  group: string;
-  paidBy: string;
-  paidAt: string,
-  category:ExpenseCategoryId
-  createdAt: string, 
-  updatedAt:string
-};
-
 interface ExpensesTabProps {
   memberNameById:Map<string,string>
   groupId: string
@@ -52,16 +40,17 @@ export default function ExpensesTab({
   const [edit , setEdit] = useState<boolean>(false)
   const [currentEditingExpense  , setCurrentEditingExpense] = useState<Expense | null>(null)
   if(isPending || isError) return <div>Loading....</div>
+  console.log(currentEditingExpense)
   return (
-    <Card className="rounded-2xl">
-      <CardHeader>
+    <Card className="flex flex-col min-h-0 h-full overflow-y-auto">
+      <CardHeader className="md:shrink-0 overflow-y-auto">
         <CardTitle>All expenses</CardTitle>
         <CardDescription>
           Every expense recorded in this group.
         </CardDescription>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="md:overflow-y-auto flex-1 min-h-0">
         {expenses.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             No expenses yet.
@@ -88,13 +77,17 @@ export default function ExpensesTab({
                     <p className="text-xs text-muted-foreground">
                       {new Date(expense.paidAt).toLocaleDateString()} · Paid by{" "}
                       {memberNameById.get(expense.paidBy) ?? "Unknown"}
+                     {" "} · Split Between {expense.splits.length} 
                     </p>
             
-                    <p className="mt-1 text-sm font-semibold">{inr.format(expense.amount)}</p>
+                    <p className="mt-1 text-sm font-semibold">{ConvertorInWhole(expense.amount)}</p>
                   </div>
             
                   <div className="flex shrink-0 items-center gap-2">
-                    <EditExpenseDialog expense={currentEditingExpense} open={edit} onOpenChange={setEdit} />
+                    {
+                      currentEditingExpense && 
+                      <EditExpenseDialog expense={currentEditingExpense} open={edit} onOpenChange={setEdit} />
+                    }
                     <Button
                       variant="outline"
                       size="icon"

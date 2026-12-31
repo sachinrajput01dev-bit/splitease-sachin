@@ -23,6 +23,7 @@ import { Separator } from "~/components/ui/separator";
 import { Avatar, AvatarFallback } from "~/components/ui/avatar";
 import { Link, NavLink } from "react-router";
 import useUser from "../../tanstack-getters/user";
+import { SplitLoader } from "~/components/loading/loading";
 function BrandMark() {
   return (
     <a
@@ -41,8 +42,8 @@ function BrandMark() {
   );
 }
 
-function Header() {
-  const {data , isPending , isError} = useUser()
+function Header({data}) {
+  
   return (
     <header className="sticky top-0 z-20 border-b border-border/70 bg-background/85 backdrop-blur-xl">
       <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between px-5 sm:px-8">
@@ -575,9 +576,12 @@ function Footer() {
 }
 
 export default function LandingPage() {
+  
+  const {data:user , isPending , isError} = useUser()
+  if(isPending) return <SplitLoader/>
   return (  
     <>
-      <Header />
+      <Header data={user} />
       <main>
         <Hero />
         <HowItWorks />

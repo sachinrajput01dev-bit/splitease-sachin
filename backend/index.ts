@@ -7,8 +7,10 @@ import requireAuth from "./middlewares/auth";
 import resolvedSession from "./session-helpers/resolve-session";
 import cookieParser from "cookie-parser";
 import cors from "cors";
-import createGroup, { getGroups } from "./controller/group";
+import createGroup, { addMembres, getGroups } from "./controller/group";
 import { createExpense, getGroupExpenses, removeGroupExpense, updateExpense, updateExpenseSchema } from "./controller/expenses";
+import balance from "./controller/balance";
+import reportSettlement, { confirmSettlement, getSettlementHistroy, getSettleupSuggestion, rejectSettlement } from "./controller/settleups";
 const app = express();
 app.use(
   cors({
@@ -43,5 +45,11 @@ app.get("/get-group-expenses" , getGroupExpenses)
 app.post("/create-group", createGroup)
 app.delete("/expense/:groupId/:expenseId" , removeGroupExpense)
 app.patch("/expense/:groupId/:expenseId" , updateExpense)
-
+app.get("/get-group-balance" , balance)
+app.get("/get-group-settlement-suggestion" , getSettleupSuggestion)
+app.get("/get-group-settlement-history" , getSettlementHistroy)
+app.post("/report-settlement" , reportSettlement)
+app.patch("/confirm-settlement"  , confirmSettlement)
+app.patch("/reject-settlement" , rejectSettlement)
+app.post("/add-member" , addMembres)
 start();

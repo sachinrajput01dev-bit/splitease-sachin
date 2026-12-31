@@ -7,10 +7,10 @@ export function splitEqually(total: number, memberIds: string[]): ExpenseShares 
   const baseCents = Math.floor(totalCents / memberIds.length)
   const extraCents = totalCents - baseCents * memberIds.length
 
-  return Object.fromEntries(memberIds.map((id, index) => [id, (baseCents + (index < extraCents ? 1 : 0)) / 100]))
+  return Object.fromEntries(memberIds.map((id, index) => [id, (baseCents + (index < extraCents ? 1 : 0)) ]))
 }
 export type ExpenseShares = Record<string, number>
-export type SplitInputs = Record<string, string>
+export type SplitInputs =Record<string,string>
 
 export const splitMethods: { id: SplitMethod; label: string }[] = [
   { id: 'equal', label: 'Equal Split' },
@@ -20,18 +20,18 @@ export const splitMethods: { id: SplitMethod; label: string }[] = [
 
 export type SplitRequest = {
   method: SplitMethod
-  amount: number
+  amount: number 
   participantIds: string[]
   inputs: SplitInputs
 }
 
 export type SplitResult = { ok: true; shares: ExpenseShares } | { ok: false; error: string }
 
-function readNumber(value: string | undefined) {
+function readNumber(value:string | undefined) {
   return value === undefined || value.trim() === '' ? 0 : Number(value)
 }
 
-function toCents(value: number) {
+export function toCents(value: number) {
   return Math.round(value * 100)
 }
 
@@ -40,7 +40,7 @@ function sumOf(values: number[]) {
 }
 
 function toShares(participantIds: string[], centsById: number[]): ExpenseShares {
-  return Object.fromEntries(participantIds.map((id, index) => [id, centsById[index] / 100]))
+  return Object.fromEntries(participantIds.map((id, index) => [id, centsById[index] ]))
 }
 
 export function getSplitRemainder({ method, amount, participantIds, inputs }: SplitRequest): number {

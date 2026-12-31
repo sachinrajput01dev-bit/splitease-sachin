@@ -9,6 +9,7 @@ import { CreateGroupDialog } from '~/components/groups/group-create'
 import { GroupCard } from '~/components/groups/group-card'
 import { groupCategories } from '~/lib/group-categoary'
 import useGroups from '../../tanstack-getters/group'
+import type { GroupWithMembers } from '../../types/group'
 export type GroupCategoryId = 'trip' | 'hostel' | 'flatmates' | 'party' | 'college' | 'general'
 type CategoryFilter = GroupCategoryId | 'all'
 
@@ -42,7 +43,7 @@ export default function GroupsPage() {
 
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4 sm:mb-8">
              <div className="min-w-0">
-               <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">My groups</h1>
+               <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">My Groups</h1>
                <p className="mt-1 text-xs leading-5 text-muted-foreground sm:text-sm">
                  Manage your shared groups, flatmates, and trips.
                </p>
@@ -87,13 +88,13 @@ export default function GroupsPage() {
              </Select>
            </section>
      
-           {visibleGroups?.length === 0 ? (
+           {visibleGroups?.length === 0 || !visibleGroups ? (
              <p role="status" className="mt-5 rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
                No groups match your search. Try another name or create a new group.
              </p>
            ) : (
              <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-               {visibleGroups?.map((group , i) => (
+               {visibleGroups.map((group , i) => (
                  <li key={i}>
                    <GroupCard group={group} yourNet={100} />
                  </li>

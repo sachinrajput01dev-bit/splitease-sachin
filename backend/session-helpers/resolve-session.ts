@@ -6,7 +6,9 @@ export default async function resolvedSession(req: Request, res: Response) {
   let user = await readAccessToken(req, res, null);
 
   if (!user) {
+    console.log("read access token failed")
     const { refreshed, token } = await RefreshAccessToken(req, res);
+        
     if (!refreshed) return null;
     user = await readAccessToken(req, res, token);
   }

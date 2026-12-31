@@ -94,7 +94,6 @@ If a request fails because the access token expired, the client uses the refresh
 - Never commit `.env`. It is listed in `.gitignore`.
 - Commit only `.env.example`, with placeholder values.
 - If a secret is ever committed by mistake, rotate it immediately.
-
 ## Deployment
 
 - **Frontend:** Netlify (see `netlify.toml`). Set the API URL as an environment variable in the Netlify dashboard.
@@ -102,7 +101,6 @@ If a request fails because the access token expired, the client uses the refresh
 - Set CORS on the backend to allow only your frontend domain. If the frontend and backend are on different domains, cookies need `secure: true` and `sameSite: "none"`.
 
 ## Scripts
-
 | Where | Command | What it does |
 | --- | --- | --- |
 | `backend/` | `npx tsx watch --env-file=.env index.ts` | Run the API with auto-reload |
