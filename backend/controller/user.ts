@@ -68,7 +68,6 @@ export async function loggedUser(req: Request, res: Response) {
       .select("+password")
       .lean<sessionUser & { password: string }>();
 
-    // same message for both cases, so nobody can tell which emails exist
     if (!user || !(await bcrypt.compare(password, user.password)))
       return res.status(401).json({ message: "invalid email or password" });
 

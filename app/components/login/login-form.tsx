@@ -24,6 +24,7 @@ type Props = {
 
 function LoginCredentials({ register, errors }: Props) {
   const [showPassword, setShowPassword] = useState(false);
+   
   return (
     <FieldGroup>
       <Field>
@@ -76,6 +77,7 @@ function LoginCredentials({ register, errors }: Props) {
         {errors.password && (
           <p className="text-xs text-destructive">{errors.password.message}</p>
         )}
+        
       </Field>
     </FieldGroup>
   );
@@ -95,6 +97,14 @@ export function LoginForm() {
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
           <LoginCredentials register={register}  errors={errors}/>
           <Button type="submit" className="h-11 w-full rounded-xl text-sm font-semibold shadow-md shadow-primary/20">Sign in<ArrowRight data-icon="inline-end" /></Button>
+          {errors.root && (
+            <p
+              role="alert"
+              className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
+            >
+              {errors.root.message}
+            </p>
+          )}
         </form>
         <p  className="mt-6 text-center text-sm text-muted-foreground">New to SplitEasy? <Link to="/register" className="font-semibold text-primary hover:underline">Create an account</Link></p>
       </CardContent>
