@@ -12,9 +12,10 @@ import { createExpense, getGroupExpenses, removeGroupExpense, updateExpense, upd
 import balance from "./controller/balance";
 import reportSettlement, { confirmSettlement, getSettlementHistroy, getSettleupSuggestion, rejectSettlement } from "./controller/settleups";
 const app = express();
+
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: process.env.FRONTEND_URL || "http://localhost:5173",
     credentials: true,
   }),
 );

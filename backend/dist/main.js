@@ -1,7 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.main = main;
-async function main() {
-    console.log("run main function");
+async function main(req, res) {
 }
 //# sourceMappingURL=main.js.map
