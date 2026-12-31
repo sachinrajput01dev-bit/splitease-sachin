@@ -34,7 +34,7 @@ export function BrandLogo() {
 export default function AuthLayout() {
   const {data:user , isPending , isError} = useUser()
   if(isPending) return <SplitLoader/>
-  if(user ) return <Navigate to="/" replace />
+  if(user) return <Navigate to="/" replace />
   console.log(user , "this is the user in auth layout")
   return (
   
